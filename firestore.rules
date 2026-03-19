@@ -1,0 +1,140 @@
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: videos
+// Fields:
+//   - id: string (required)
+//   - video_url: string (required)
+//   - hash: string (required)
+//   - title: string
+//   - creator: string
+//   - platform: string (required)
+//   - thumbnail: string
+//   - status: string (pending, downloaded, failed)
+//   - createdAt: string (ISO 8601)
+//   - similarity_score: number
+//   - source_validated: bool
+//
+// Collection: videos/{videoId}/remixes
+// Fields:
+//   - id: string
+//   - original_video_id: string (required)
+//   - remixed_title: string (required)
+//   - hashtags: list
+//   - narrative_suggestion: string
+//   - download_link: string
+//   - createdAt: string
+//
+// Collection: agent_logs
+// Fields:
+//   - agent_name: string (required)
+//   - task: string (required)
+//   - status: string (required)
+//   - message: string
+//   - timestamp: string (required)
+//
+// ===============================================================
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        ((request.auth.token.email == "jeronimosilvafigueiredo@gmail.com" || request.auth.token.email == "fabiokaua@gmail.com") && request.auth.token.email_verified == true);
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidUrl(url) {
+      return url is string && (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidVideo(data) {
+      return hasRequiredFields(['video_url', 'hash', 'platform', 'createdAt']) &&
+             hasOnlyAllowedFields(['id', 'video_url', 'hash', 'title', 'creator', 'platform', 'thumbnail', 'status', 'createdAt', 'similarity_score', 'source_validated', 'comments', 'analysis', 'analyzedAt', 'source']) &&
+             data.video_url is string && data.video_url.size() < 2048 && isValidUrl(data.video_url) &&
+             data.hash is string && data.hash.size() > 0 && data.hash.size() < 128 &&
+             data.platform is string && data.platform.size() < 50 &&
+             (data.createdAt is string && data.createdAt.size() < 50);
+    }
+
+    function isValidRemix(data) {
+      return hasRequiredFields(['original_video_id', 'remixed_title', 'createdAt']) &&
+             hasOnlyAllowedFields(['id', 'original_video_id', 'remixed_title', 'hashtags', 'narrative_suggestion', 'download_link', 'createdAt']) &&
+             data.original_video_id is string && data.original_video_id.size() < 128 &&
+             data.remixed_title is string && data.remixed_title.size() > 0 && data.remixed_title.size() < 256 &&
+             (data.createdAt is string && data.createdAt.size() < 50);
+    }
+
+    function isValidLog(data) {
+      return hasRequiredFields(['agent_name', 'task', 'status', 'timestamp']) &&
+             hasOnlyAllowedFields(['agent_name', 'task', 'status', 'message', 'timestamp']) &&
+             data.agent_name is string && data.agent_name.size() < 100 &&
+             data.task is string && data.task.size() < 256 &&
+             data.status is string && data.status.size() < 50 &&
+             (data.timestamp is timestamp || (data.timestamp is string && data.timestamp.size() < 50));
+    }
+
+    function isValidScript(data) {
+      return hasRequiredFields(['videoId', 'script', 'createdAt']) &&
+             hasOnlyAllowedFields(['id', 'videoId', 'version', 'script', 'createdAt']) &&
+             data.videoId is string && data.videoId.size() < 128 &&
+             data.script is string && data.script.size() > 0 && data.script.size() < 10000 &&
+             (data.createdAt is string && data.createdAt.size() < 50);
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /videos/{videoId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidVideo(request.resource.data);
+      allow update: if isAuthenticated() && isValidVideo(request.resource.data) && isAdmin();
+      allow delete: if isAdmin();
+
+      match /remixes/{remixId} {
+        allow read: if isAuthenticated();
+        allow create: if isAuthenticated() && isValidRemix(request.resource.data);
+        allow update, delete: if isAdmin();
+      }
+    }
+
+    match /agent_logs/{logId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidLog(request.resource.data);
+      allow update, delete: if isAdmin();
+    }
+
+    match /scripts/{scriptId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidScript(request.resource.data);
+      allow update, delete: if isAdmin();
+    }
+
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

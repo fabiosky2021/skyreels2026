@@ -1,0 +1,82 @@
+{
+  "entities": {
+    "Video": {
+      "title": "Video",
+      "description": "Represents a viral video found by the crawler agent.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique identifier" },
+        "video_url": { "type": "string", "description": "Original URL of the video" },
+        "hash": { "type": "string", "description": "Content hash for duplication check" },
+        "title": { "type": "string", "description": "Original title" },
+        "creator": { "type": "string", "description": "Original creator handle" },
+        "platform": { "type": "string", "description": "Platform (TikTok, Instagram, etc.)" },
+        "thumbnail": { "type": "string", "description": "Thumbnail URL" },
+        "status": { "type": "string", "enum": ["pending", "downloaded", "failed"], "description": "Current processing status" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp of creation" },
+        "similarity_score": { "type": "number", "description": "Score from similarity agent" },
+        "source_validated": { "type": "boolean", "description": "Whether the source was validated" }
+      },
+      "required": ["video_url", "hash", "platform", "createdAt"]
+    },
+    "Remix": {
+      "title": "Remix",
+      "description": "A remixed version of a viral video.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "original_video_id": { "type": "string", "description": "Reference to the original Video entity" },
+        "remixed_title": { "type": "string" },
+        "hashtags": { "type": "array", "items": { "type": "string" } },
+        "narrative_suggestion": { "type": "string" },
+        "download_link": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["original_video_id", "remixed_title", "createdAt"]
+    },
+    "AgentLog": {
+      "title": "AgentLog",
+      "description": "Logs from autonomous agents.",
+      "type": "object",
+      "properties": {
+        "agent_name": { "type": "string" },
+        "task": { "type": "string" },
+        "status": { "type": "string" },
+        "message": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["agent_name", "task", "status", "timestamp"]
+    },
+    "Script": {
+      "title": "Script",
+      "description": "A generated script for a remixed video.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "videoId": { "type": "string" },
+        "version": { "type": "string" },
+        "script": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["videoId", "script", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/videos/{videoId}": {
+      "schema": "Video",
+      "description": "Collection of viral videos."
+    },
+    "/videos/{videoId}/remixes/{remixId}": {
+      "schema": "Remix",
+      "description": "Subcollection of remixes for a specific video."
+    },
+    "/agent_logs/{logId}": {
+      "schema": "AgentLog",
+      "description": "Global logs for agent activities."
+    },
+    "/scripts/{scriptId}": {
+      "schema": "Script",
+      "description": "Collection of generated scripts."
+    }
+  }
+}
